@@ -1,0 +1,218 @@
+using UnityEngine;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System;
+
+
+public struct tarotCard //custom structure to store the cards (instead of using a ton of gameobjects)
+{
+    private string name; //name of the card
+    private Sprite image; //the image of the card
+    private string[][] meanings; //a list of lists to store the meanings [0] is normal, [1] is reversed (cause some cards are just evil)
+    private int reversed; //whether the card is normal or reversed as an integer to use as an index for meanings
+
+    public tarotCard(string n, Sprite i, string[][] m, int r) //sets all the fields
+    {
+        name = n;
+        image = i;
+        meanings = m;
+        reversed = r;
+    }
+
+    //lots of getters and setters
+    public string GetName()
+    {
+        return name;
+    }
+
+    public string[][] GetMeanings()
+    {
+        return meanings;
+    }
+
+    public Sprite GetImage()
+    {
+        return image;
+    }
+
+    public int GetReversed()
+    {
+        return reversed;
+    }
+
+    public void SetposOrNeg(int r)
+    {
+        reversed = r;
+    }
+}
+
+
+public class tarotCardsManagerScript : MonoBehaviour
+{
+    private Stack<tarotCard> tarotCardsStack; //stack of the cards struct
+    private System.Random rng = new System.Random(); //for better random
+    private int numOfCards; //just so i can mess with the number
+    [SerializeField] private GameObject cardPrefab; //used to instatiate the cards
+    [SerializeField] private Vector3[] cardPositions; //to store where the cards will be placed in the cross
+    public static event Action<string[][]> activateDialogue; //event to activate the ui buttons
+    private tarotCard drawncard; //to allow other methods to use this until it moves on
+    [SerializeField] private dialogueButton[] buttons; //just to swap them around
+
+    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    void Start()
+    {
+        numOfCards = 78;
+        makeCardList();
+        shuffleCards();
+        PosInCardsLayout(cardPositions[0], 0, "temp");
+    }
+
+    //these are for listening for events
+    void OnEnable()
+    {
+        dialogueButton.sendDialogueOption += checkDialogue;
+    }
+
+    void OnDisable()
+    {
+        dialogueButton.sendDialogueOption -= checkDialogue;
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+
+    }
+
+    void makeCardList() //take data from a csv of all the cards and adds them to the list of structs
+    {
+        //reading the csv file
+        string path = Application.dataPath + "/cardsStuff/tarotCardsData.csv";
+        string[] lines = File.ReadAllLines(path);
+        tarotCardsStack = new Stack<tarotCard>();
+
+        foreach (string line in lines)
+        {
+            string[] values = line.Split(","); //splits the columns
+            string[] meaningssep1 = values[1].Split(" - "); //splits the meanings
+            string[] meaningssep2 = values[2].Split(" - ");
+
+            tarotCardsStack.Push(new tarotCard(
+                values[0],
+                Resources.Load<Sprite>(values[3]),
+                new string[][] { meaningssep1, meaningssep2 },
+                1
+            )); //adding a new card to the stack
+        }
+    }
+
+    void shuffleCards() //mixes the cards up, including whether they are reversed or not
+    {
+        List<tarotCard> listofcards = tarotCardsStack.ToList();
+
+        for (int oldI = 0; oldI < numOfCards; oldI++)
+        {
+            int newI = UnityEngine.Random.Range(0 + oldI, numOfCards);
+
+            int r = rng.Next(0, 2);
+
+            tarotCard temp = listofcards[oldI];
+            temp.SetposOrNeg(r);
+            listofcards[oldI] = listofcards[newI];
+            listofcards[newI] = temp;
+        }
+
+        tarotCardsStack = new Stack<tarotCard>(listofcards);
+    }
+
+    void PosInCardsLayout(Vector3 pos, int i, string debugMessage) //will set the card spawning and dialogue options in motion
+    {
+        print(debugMessage);
+        drawncard = DrawCard(pos, i);
+        print(drawncard.GetName());
+        swapButtonsAround();
+        activateDialogue?.Invoke(drawncard.GetMeanings());
+    }
+
+    void checkDialogue(int btn) //recieves the data selected from the dialogue options and handles it
+    {
+        switch (btn)
+        {
+            case 0:
+                print("confused option");
+                break;
+            case 1:
+                if (drawncard.GetReversed() == 0)
+                {
+                    print("yay correct!");
+                }
+                else
+                {
+                    print("nope!");
+                }
+                break;
+            case 2:
+                if (drawncard.GetReversed() == 1)
+                {
+                    print("yay correct!");
+                }
+                else
+                {
+                    print("nope!");
+                }
+                break;
+        }
+    }
+
+    tarotCard DrawCard(Vector3 pos, int i) //instantiates the card on the top of the stack and sets its sprite and position
+    {
+        int index = UnityEngine.Random.Range(0, numOfCards);
+
+        tarotCard returncard = tarotCardsStack.Pop();
+
+        GameObject newcard = Instantiate(cardPrefab);
+        newcard.transform.position = pos;
+        if (i == 1) //rotates the card if it's in position 2
+        {
+            newcard.transform.eulerAngles = new Vector3(0, 0, -90f);
+        }
+        SpriteRenderer newcardren = newcard.GetComponent<SpriteRenderer>();
+        newcardren.sprite = returncard.GetImage();
+
+        if (returncard.GetReversed() == 1)
+        {
+            newcardren.flipY = true;
+        }
+
+        return returncard;
+    }
+
+    void swapButtonsAround() //mixes up the buttons
+    {
+        List<int> numbers = new List<int> { 0, 1, 2 };
+        foreach (dialogueButton btn in buttons)
+        {
+            int index = UnityEngine.Random.Range(0, numbers.Count);
+            btn.setButtonNumber(numbers[index]);
+            numbers.RemoveAt(index);
+        }
+    }
+
+    void debugDisplayCardList() //just to check it all works in the console
+    {
+        foreach (tarotCard card in tarotCardsStack)
+        {
+            print(card.GetName() + " sprite -> " + card.GetImage().name);
+            /*
+            foreach (string[] meaningList in card.GetMeanings())
+            {
+                foreach (string meaning in meaningList)
+                {
+                    print(meaning);
+                }
+            }
+            */
+        }
+    }
+}
