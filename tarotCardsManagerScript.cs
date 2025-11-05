@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.IO;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -11,13 +12,15 @@ public struct tarotCard //custom structure to store the cards (instead of using 
     private Sprite image; //the image of the card
     private string[][] meanings; //a list of lists to store the meanings [0] is normal, [1] is reversed (cause some cards are just evil)
     private int reversed; //whether the card is normal or reversed as an integer to use as an index for meanings
+    public bool positiveOrNegative;
 
-    public tarotCard(string n, Sprite i, string[][] m, int r) //sets all the fields
+    public tarotCard(string n, Sprite i, string[][] m, int r, bool p) //sets all the fields
     {
         name = n;
         image = i;
         meanings = m;
         reversed = r;
+        positiveOrNegative = p;
     }
 
     //lots of getters and setters
@@ -41,9 +44,15 @@ public struct tarotCard //custom structure to store the cards (instead of using 
         return reversed;
     }
 
-    public void SetposOrNeg(int r)
+    public void SetReversed(int r)
     {
         reversed = r;
+    }
+
+    public bool getPosOrNeg()
+    {
+        Debug.Log("nope");
+        return positiveOrNegative;
     }
 }
 
@@ -58,25 +67,31 @@ public class tarotCardsManagerScript : MonoBehaviour
     public static event Action<string[][]> activateDialogue; //event to activate the ui buttons
     private tarotCard drawncard; //to allow other methods to use this until it moves on
     [SerializeField] private dialogueButton[] buttons; //just to swap them around
-
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        numOfCards = 78;
-        makeCardList();
-        shuffleCards();
-        PosInCardsLayout(cardPositions[0], 0, "temp");
-    }
+    private int totalDrawnCards = 0; //to keep track of the drawn cards
+    [SerializeField] private customerManagerScript custManager; //to work with the customers
+    [SerializeField] private psychicManagerScript psyManager; //to work with the customers
+    [SerializeField] private roundManager roundManager;
+    [SerializeField] private int correctAnswers;
 
     //these are for listening for events
     void OnEnable()
     {
         dialogueButton.sendDialogueOption += checkDialogue;
+        customerManagerScript.tarotReading += startTarots;
     }
 
     void OnDisable()
     {
         dialogueButton.sendDialogueOption -= checkDialogue;
+        customerManagerScript.tarotReading -= startTarots;
+    }
+
+    void startTarots()
+    {
+        numOfCards = 78;
+        makeCardList();
+        shuffleCards();
+        PosInCardsLayout();
     }
 
     // Update is called once per frame
@@ -97,12 +112,22 @@ public class tarotCardsManagerScript : MonoBehaviour
             string[] values = line.Split(","); //splits the columns
             string[] meaningssep1 = values[1].Split(" - "); //splits the meanings
             string[] meaningssep2 = values[2].Split(" - ");
+            bool posorneg = true;
+            if (values[4] == "TRUE")
+            {
+                posorneg = true;
+            }
+            else
+            {
+                posorneg = false;
+            }
 
             tarotCardsStack.Push(new tarotCard(
                 values[0],
                 Resources.Load<Sprite>(values[3]),
                 new string[][] { meaningssep1, meaningssep2 },
-                1
+                1,
+                posorneg
             )); //adding a new card to the stack
         }
     }
@@ -118,7 +143,7 @@ public class tarotCardsManagerScript : MonoBehaviour
             int r = rng.Next(0, 2);
 
             tarotCard temp = listofcards[oldI];
-            temp.SetposOrNeg(r);
+            temp.SetReversed(r);
             listofcards[oldI] = listofcards[newI];
             listofcards[newI] = temp;
         }
@@ -126,10 +151,10 @@ public class tarotCardsManagerScript : MonoBehaviour
         tarotCardsStack = new Stack<tarotCard>(listofcards);
     }
 
-    void PosInCardsLayout(Vector3 pos, int i, string debugMessage) //will set the card spawning and dialogue options in motion
+    public void PosInCardsLayout(string debugMessage = "temp") //will set the card spawning and dialogue options in motion
     {
         print(debugMessage);
-        drawncard = DrawCard(pos, i);
+        drawncard = DrawCard(cardPositions[totalDrawnCards], totalDrawnCards);
         print(drawncard.GetName());
         swapButtonsAround();
         activateDialogue?.Invoke(drawncard.GetMeanings());
@@ -141,28 +166,66 @@ public class tarotCardsManagerScript : MonoBehaviour
         {
             case 0:
                 print("confused option");
+                custManager.updateCustomerHappiness("confused", true);
                 break;
             case 1:
                 if (drawncard.GetReversed() == 0)
                 {
                     print("yay correct!");
+                    custManager.updateCustomerHappiness("correct", drawncard.getPosOrNeg());
+                    correctAnswers++;
                 }
                 else
                 {
                     print("nope!");
+                    custManager.updateCustomerHappiness("incorrect", drawncard.getPosOrNeg());
                 }
                 break;
             case 2:
                 if (drawncard.GetReversed() == 1)
                 {
                     print("yay correct!");
+                    custManager.updateCustomerHappiness("correct", drawncard.getPosOrNeg());
+                    correctAnswers++;
                 }
                 else
                 {
                     print("nope!");
+                    custManager.updateCustomerHappiness("incorrect", drawncard.getPosOrNeg());
                 }
                 break;
         }
+
+        if (totalDrawnCards < 10)
+        {
+            PosInCardsLayout();
+        }
+        else
+        {
+            print(correctAnswers.ToString() + "/10");
+            print("Customer happiness: " + custManager.getCurrentCustomerHappienss().ToString());
+            endTarots();
+        }
+    }
+    
+    void endTarots()
+    {
+        if (correctAnswers < 5)
+        {
+            psyManager.removeLife();
+        }
+        psyManager.updateMoney(custManager.payThePsychic());
+
+        GameObject[] allcards = GameObject.FindGameObjectsWithTag("card");
+        foreach (GameObject card in allcards)
+        {
+            Destroy(card);
+        }
+        makeCardList();
+        shuffleCards();
+        totalDrawnCards = 0;
+
+        roundManager.startNewRound();
     }
 
     tarotCard DrawCard(Vector3 pos, int i) //instantiates the card on the top of the stack and sets its sprite and position
@@ -185,6 +248,7 @@ public class tarotCardsManagerScript : MonoBehaviour
             newcardren.flipY = true;
         }
 
+        totalDrawnCards++;
         return returncard;
     }
 
