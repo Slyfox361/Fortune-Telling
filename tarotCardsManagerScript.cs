@@ -5,14 +5,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System;
 
-
+//struct as it is immutable
 public struct tarotCard //custom structure to store the cards (instead of using a ton of gameobjects)
 {
     private string name; //name of the card
     private Sprite image; //the image of the card
     private string[][] meanings; //a list of lists to store the meanings [0] is normal, [1] is reversed (cause some cards are just evil)
     private int reversed; //whether the card is normal or reversed as an integer to use as an index for meanings
-    public bool positiveOrNegative;
+    public bool positiveOrNegative; //whether the upright meanings are generally positive or negative
 
     public tarotCard(string n, Sprite i, string[][] m, int r, bool p) //sets all the fields
     {
@@ -51,7 +51,6 @@ public struct tarotCard //custom structure to store the cards (instead of using 
 
     public bool getPosOrNeg()
     {
-        Debug.Log("nope");
         return positiveOrNegative;
     }
 }
@@ -70,8 +69,9 @@ public class tarotCardsManagerScript : MonoBehaviour
     private int totalDrawnCards = 0; //to keep track of the drawn cards
     [SerializeField] private customerManagerScript custManager; //to work with the customers
     [SerializeField] private psychicManagerScript psyManager; //to work with the customers
-    [SerializeField] private roundManager roundManager;
-    [SerializeField] private int correctAnswers;
+    [SerializeField] private roundManager roundManager; //to sort the rounds
+    [SerializeField] private int correctAnswers; //counts how many tarot meanings were correct
+    [SerializeField] private Transform cameraPos;
 
     //these are for listening for events
     void OnEnable()
@@ -86,9 +86,11 @@ public class tarotCardsManagerScript : MonoBehaviour
         customerManagerScript.tarotReading -= startTarots;
     }
 
-    void startTarots()
+    void startTarots() //starts the tarot cards
     {
         numOfCards = 78;
+        correctAnswers = 0;
+        cameraPos.position = new Vector3(0,0,-10);
         makeCardList();
         shuffleCards();
         PosInCardsLayout();
@@ -103,7 +105,7 @@ public class tarotCardsManagerScript : MonoBehaviour
     void makeCardList() //take data from a csv of all the cards and adds them to the list of structs
     {
         //reading the csv file
-        string path = Application.dataPath + "/cardsStuff/tarotCardsData.csv";
+        string path = Application.dataPath + "/myStuff/cardsStuff/tarotCardsData.csv";
         string[] lines = File.ReadAllLines(path);
         tarotCardsStack = new Stack<tarotCard>();
 
@@ -113,7 +115,7 @@ public class tarotCardsManagerScript : MonoBehaviour
             string[] meaningssep1 = values[1].Split(" - "); //splits the meanings
             string[] meaningssep2 = values[2].Split(" - ");
             bool posorneg = true;
-            if (values[4] == "TRUE")
+            if (values[4] == "TRUE") //changes the string TRUE or FALSE to a boolean
             {
                 posorneg = true;
             }
@@ -151,9 +153,9 @@ public class tarotCardsManagerScript : MonoBehaviour
         tarotCardsStack = new Stack<tarotCard>(listofcards);
     }
 
-    public void PosInCardsLayout(string debugMessage = "temp") //will set the card spawning and dialogue options in motion
+    public void PosInCardsLayout() //will set the card spawning and dialogue options in motion
     {
-        print(debugMessage);
+        //print(debugMessage);
         drawncard = DrawCard(cardPositions[totalDrawnCards], totalDrawnCards);
         print(drawncard.GetName());
         swapButtonsAround();
@@ -166,7 +168,7 @@ public class tarotCardsManagerScript : MonoBehaviour
         {
             case 0:
                 print("confused option");
-                custManager.updateCustomerHappiness("confused", true);
+                custManager.updateCustomerHappiness("confused", false);
                 break;
             case 1:
                 if (drawncard.GetReversed() == 0)
@@ -196,11 +198,11 @@ public class tarotCardsManagerScript : MonoBehaviour
                 break;
         }
 
-        if (totalDrawnCards < 10)
+        if (totalDrawnCards < 10) //checking if all the cards have been drawn
         {
             PosInCardsLayout();
         }
-        else
+        else 
         {
             print(correctAnswers.ToString() + "/10");
             print("Customer happiness: " + custManager.getCurrentCustomerHappienss().ToString());
@@ -208,24 +210,37 @@ public class tarotCardsManagerScript : MonoBehaviour
         }
     }
     
-    void endTarots()
+    void endTarots() //handles the end of the tarot cards
     {
-        if (correctAnswers < 5)
+        if (correctAnswers < 5) //checking if the 'spirits are displeased' (less than half correct)
         {
-            psyManager.removeLife();
+            psyManager.updateLives(-1);
         }
-        psyManager.updateMoney(custManager.payThePsychic());
+        else if (correctAnswers > 7)
+        {
+            psyManager.updateLives(1);
+        }
+        psyManager.updateMoney(custManager.payThePsychic()); //paying accoridng to the customer's happiness
 
-        GameObject[] allcards = GameObject.FindGameObjectsWithTag("card");
+        GameObject[] allcards = GameObject.FindGameObjectsWithTag("card"); //removing all the card game objects
         foreach (GameObject card in allcards)
         {
             Destroy(card);
         }
-        makeCardList();
+        makeCardList(); //resetting the stack
         shuffleCards();
         totalDrawnCards = 0;
 
-        roundManager.startNewRound();
+        if (psyManager.getLives() <= 0)
+        {
+            roundManager.endRounds();
+        }
+        else
+        {
+            roundManager.startNewRound(); //continues to the next round
+        }
+
+        
     }
 
     tarotCard DrawCard(Vector3 pos, int i) //instantiates the card on the top of the stack and sets its sprite and position
@@ -263,12 +278,12 @@ public class tarotCardsManagerScript : MonoBehaviour
         }
     }
 
+    /*
     void debugDisplayCardList() //just to check it all works in the console
     {
         foreach (tarotCard card in tarotCardsStack)
         {
             print(card.GetName() + " sprite -> " + card.GetImage().name);
-            /*
             foreach (string[] meaningList in card.GetMeanings())
             {
                 foreach (string meaning in meaningList)
@@ -276,7 +291,7 @@ public class tarotCardsManagerScript : MonoBehaviour
                     print(meaning);
                 }
             }
-            */
         }
     }
+    */
 }

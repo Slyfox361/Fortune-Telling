@@ -9,8 +9,7 @@ public class customerScript : MonoBehaviour
     [SerializeField] private int reputation; //not sure this is necesary
     [SerializeField] private string[] dialogueOptions; //not sure this is necesary
     
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    void Start() //sets all the parameters
     {
         int torc = Random.Range(0, 2);
         if (torc == 0)
@@ -40,16 +39,9 @@ public class customerScript : MonoBehaviour
 
     }
 
-    public string getDialogueOption(int pos) //not sure this is necesary
+    public string getDialogueOption(int pos) //returns the required dialogue text
     {
-        if (happiness >= 5)
-        {
-            return dialogueOptions[pos];
-        }
-        else
-        {
-            return dialogueOptions[pos + 1];
-        }
+        return dialogueOptions[pos];
     }
 
     public bool gettorc()

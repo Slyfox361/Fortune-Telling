@@ -18,16 +18,15 @@ public class dialogueButton : MonoBehaviour
     void Start()
     {
         selfBtn.onClick.AddListener(TaskOnClick);
-        setAppearance(false);
     }
     
-    void setAppearance(bool torf)
+    void setAppearance(bool torf) //sets it to visible or invisible
     {
         selfImage.enabled = torf;
         textObj.enabled = torf;
     }
 
-    void OnEnable()
+    void OnEnable() //event listeners
     {
         tarotCardsManagerScript.activateDialogue += setUpDialogue;
         deactivateDialogue += setAppearance;
@@ -39,8 +38,9 @@ public class dialogueButton : MonoBehaviour
         deactivateDialogue -= setAppearance;
     }
 
-    void setUpDialogue(string[][] options)
+    void setUpDialogue(string[][] options) //sets the button's dialogue based on the assigned number
     {
+        //print("Given meanings: " + (options == null).ToString());
         if (buttonNum == 0)
         {
             textToDisplay = "I, er... I'm not sure what that means...";
@@ -75,15 +75,15 @@ public class dialogueButton : MonoBehaviour
 
     }
 
-    void TaskOnClick()
+    void TaskOnClick() //events to send the details and to hide all buttons
     {
-        print(textObj.text);
-        setAppearance(false);
-        sendDialogueOption?.Invoke(buttonNum);
+        //print(textObj.text);
         deactivateDialogue?.Invoke(false);
+        sendDialogueOption?.Invoke(buttonNum);
+        
     }
     
-    public void setButtonNumber(int bn)
+    public void setButtonNumber(int bn) //used to randomise the button's answers
     {
         buttonNum = bn;
     }

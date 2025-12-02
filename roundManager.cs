@@ -7,7 +7,7 @@ public class roundManager : MonoBehaviour
     public static event Action EndGame;
     [SerializeField] private int roundNum;
 
-    public void startNewRound()
+    public void startNewRound() //just an event dispatcher
     {
         roundNum++;
         if (roundNum < 10)
@@ -18,5 +18,15 @@ public class roundManager : MonoBehaviour
         {
             EndGame?.Invoke();
         }
+    }
+
+    public void endRounds()
+    {
+        EndGame?.Invoke();
+    }
+
+    public int GetRound()
+    {
+        return roundNum;
     }
 }

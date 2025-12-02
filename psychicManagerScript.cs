@@ -1,77 +1,88 @@
+using System.Collections;
+using UnityEngine.UI;
 using UnityEngine;
+using TMPro;
+using System;
 
 public class psychicManagerScript : MonoBehaviour
 {
-    [SerializeField] private int lives = 3;
+    [SerializeField] private int lives = 5;
     [SerializeField] private int money;
     [SerializeField] private roundManager roundManager;
+    [SerializeField] private TMP_Text gameOverText;
+    [SerializeField] private TMP_Text infoText;
+    [SerializeField] private GameObject displayGameOver;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
 
     }
     
-    void OnEnable()
+    void OnEnable() //event disptachers
     {
-        customerManagerScript.crystalReading += temp;
         roundManager.EndGame += GameOver;
     }
 
     void OnDisable()
     {
-        customerManagerScript.crystalReading -= temp;
         roundManager.EndGame -= GameOver;
     }
 
     // Update is called once per frame
     void Update()
     {
-        if (lives <= 0)
+        if (lives <= 0) //triggers end game
         {
             GameOver();
         }
+
+        infoText.SetText("Money: " + money.ToString() + "\nLives: " + lives.ToString() + "\nRound: " + roundManager.GetRound());
     }
 
-    public void updateMoney(int m)
+    public int getLives()
+    {
+        return lives;
+    }
+
+    public void updateMoney(int m) //used to gain money
     {
         money += m;
         print("current funds: " + money.ToString());
         print("current lives: " + lives.ToString());
     }
 
-    public void removeLife()
+    public void updateLives(int l) //used to take a life off
     {
-        lives--;
-    }
-
-    void temp()
-    {
-        print("other one");
-        roundManager.startNewRound();
+        lives += l;
     }
     
-    void GameOver()
+    void GameOver() //decides the ending based on the player stats
     {
-        if (lives < 0)
+        displayGameOver.SetActive(true);
+        if (lives <= 0)
         {
-            if (money < 150)
+            if (money < 200)
             {
                 print("DEATH");
+                gameOverText.SetText("Lives: " + lives.ToString() + "\nMoney: " + money.ToString() + "\nEnding: " + "DEATH!");
             }
             else
             {
                 print("Run Away!");
+                gameOverText.SetText("Lives: " + lives.ToString() + "\nMoney: " + money.ToString() + "\nEnding: " + "Run Away");
             }
         }
         else
         {
-            if (money < 150)
+            if (money < 200)
             {
                 print("Regular Spirit");
+                gameOverText.SetText("Lives: " + lives.ToString() + "\nMoney: " + money.ToString() + "\nEnding: " + "Regular Spirit");
             }
             else
             {
                 print("Spirit Ruler");
+                gameOverText.SetText("Lives: " + lives.ToString() + "\nMoney: " + money.ToString() + "\nEnding: " + "Spirit Ruler");
             }
         }
     }
